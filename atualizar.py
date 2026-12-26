@@ -19,15 +19,15 @@ HOJE = datetime.now(timezone(timedelta(hours=-3))).date()  # horário de Brasíl
 INICIO = HOJE - timedelta(days=5 * 365 + 10)
 
 
-def baixar(url):
-    for tentativa in range(3):
+def baixar(url, espera=30):
+    for tentativa in range(2):
         try:
-            with urllib.request.urlopen(url, timeout=60) as resposta:
+            with urllib.request.urlopen(url, timeout=espera) as resposta:
                 return resposta.read().decode("utf-8")
         except OSError:
-            if tentativa == 2:
+            if tentativa == 1:
                 raise
-            time.sleep(5 * (tentativa + 1))
+            time.sleep(5)
 
 
 def banco_central(codigo, inicio=INICIO):
@@ -39,9 +39,13 @@ def banco_central(codigo, inicio=INICIO):
 
 def ibovespa():
     filtro = urllib.parse.quote(f"VALDATA ge {INICIO}T00:00:00-03:00")
-    url = f"https://www.ipeadata.gov.br/api/odata4/ValoresSerie(SERCODIGO='GM366_IBVSP366')?$filter={filtro}"
+    caminho = f"www.ipeadata.gov.br/api/odata4/ValoresSerie(SERCODIGO='GM366_IBVSP366')?$filter={filtro}"
+    try:
+        texto = baixar("https://" + caminho)
+    except OSError:  # o servidor do IPEA às vezes só responde sem https; os dados são públicos
+        texto = baixar("http://" + caminho)
     return [[i["VALDATA"][:10], float(i["VALVALOR"])]
-            for i in json.loads(baixar(url))["value"] if i["VALVALOR"] and i["VALDATA"][:10] >= INICIO.isoformat()]
+            for i in json.loads(texto)["value"] if i["VALVALOR"] and i["VALDATA"][:10] >= INICIO.isoformat()]
 
 
 def juros_eua():
