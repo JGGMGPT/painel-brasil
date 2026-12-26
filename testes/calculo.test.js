@@ -28,3 +28,20 @@ test('arquivo inválido é recusado', () => {
   ok.throws(() => C.lerArquivo({})); ok.throws(() => C.lerArquivo({ ativos: [{ nome: 'X', classe: 'outra', valor: 1 }] }));
   ok.throws(() => C.lerArquivo({ ativos: [{ nome: 'X', classe: 'fixa', valor: -1 }] }));
 });
+test('base 100 começa em 100', () => ok.deepEqual(C.base100([['2026-01-01', 5], ['2026-01-02', 10], ['2026-01-03', 15]], '2026-01-02'), [['2026-01-02', 100], ['2026-01-03', 150]]));
+test('simulação: taxa zero soma os aportes; imposto só no ganho; inflação reduz o valor real', () => {
+  const z = C.simular({ inicial: 100, mensal: 10, anos: 1, taxa: 0, inflacao: 0, imposto: 15 }).at(-1);
+  perto(z.liquido, 220); perto(z.real, 220);
+  const j = C.simular({ inicial: 1000, mensal: 0, anos: 1, taxa: 10, inflacao: 10, imposto: 0 }).at(-1);
+  perto(j.liquido, 1100); perto(j.real, 1000);
+  perto(C.simular({ inicial: 1000, mensal: 0, anos: 1, taxa: 10, inflacao: 0, imposto: 15 }).at(-1).liquido, 1085);
+});
+test('aporte histórico compra uma vez por mês', () => {
+  const r = C.aporteHistorico([['2026-01-02', 10], ['2026-01-20', 20], ['2026-02-02', 20]], 100, '2026-01-01');
+  perto(r.at(-1)[1], 300); ok.equal(r.at(-1)[2], 200);
+});
+test('planilha em português', () => {
+  const r = C.lerCsv('nome;classe;valor\nTesouro;Renda fixa;1.234,56\nFundo;Ações do Brasil;R$ 10');
+  ok.equal(r.ativos[0].valor, 1234.56); ok.equal(r.ativos[1].classe, 'acoes');
+  ok.throws(() => C.lerCsv('Tesouro;Outra;10')); ok.throws(() => C.lerCsv('Tesouro;Renda fixa;'));
+});

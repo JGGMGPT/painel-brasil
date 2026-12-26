@@ -62,6 +62,48 @@
     });
   }
 
-  const api = { CLASSES, PERFIS, CRITERIOS, analisar, repartir, anual, lerArquivo, soma };
+  // Reescala a série para começar em 100 na data escolhida.
+  function base100(pontos, inicio) {
+    const s = pontos.filter(p => p[0] >= inicio);
+    return s.map(p => [p[0], p[1] / s[0][1] * 100]);
+  }
+
+  // Projeção com aportes no fim de cada mês. Taxas em % ao ano; imposto só sobre o ganho.
+  function simular({ inicial, mensal, anos, taxa, inflacao, imposto }) {
+    const j = (1 + taxa / 100) ** (1 / 12), f = (1 + inflacao / 100) ** (1 / 12), saida = [];
+    let bruto = inicial, posto = inicial;
+    for (let m = 0; m <= anos * 12; m++) {
+      if (m) { bruto = bruto * j + mensal; posto += mensal; }
+      const liquido = bruto - Math.max(0, bruto - posto) * imposto / 100;
+      saida.push({ mes: m, posto, liquido, real: liquido / f ** m });
+    }
+    return saida;
+  }
+
+  // "E se eu tivesse posto X por mês": compra no primeiro preço de cada mês do histórico.
+  function aporteHistorico(pontos, valor, inicio) {
+    let cotas = 0, posto = 0, mes = '';
+    const saida = [];
+    for (const [d, preco] of pontos) {
+      if (d < inicio) continue;
+      if (d.slice(0, 7) !== mes) { mes = d.slice(0, 7); cotas += valor / preco; posto += valor; }
+      saida.push([d, cotas * preco, posto]);
+    }
+    return saida;
+  }
+
+  // Planilha simples: nome;classe;valor (vírgula ou ponto nos centavos).
+  function lerCsv(texto) {
+    const chave = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+    const mapa = Object.fromEntries(Object.entries(CLASSES).flatMap(([k, v]) => [[k, k], [chave(v), k]]));
+    const linhas = texto.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+    const ativos = linhas.map(l => l.split(l.includes(';') ? ';' : '\t').map(c => c.trim().replace(/^"|"$/g, '')))
+      .filter((c, i) => !(i === 0 && chave(c[0]) === 'nome'))
+      .map(c => { let v = (c[2] || '').replace(/[R$\s]/g, ''); if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.'); return { nome: c[0], classe: mapa[chave(c[1] || '')], valor: v === '' ? NaN : Number(v) }; });
+    if (!ativos.length) throw new Error('A planilha está vazia.');
+    return { ativos: lerArquivo({ ativos }) };
+  }
+
+  const api = { CLASSES, PERFIS, CRITERIOS, analisar, repartir, anual, lerArquivo, lerCsv, base100, simular, aporteHistorico, soma };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calculo = api;
 })(this);

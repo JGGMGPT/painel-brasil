@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<!-- Trava do navegador: a página só pode falar com o próprio site, nunca com outro endereço. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador de aportes · Painel Brasil</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<main>
+<nav aria-label="Páginas"><a href="./">Índices</a><a href="simulador.html" aria-current="page">Simulador</a><a href="carteira.html">Carteira</a><a href="https://github.com/JGGMGPT/painel-brasil">Código</a></nav>
+<h1>Simulador de aportes</h1>
+<p class="sub">Os números ficam só neste navegador.</p>
+<section class="card"><h2>Daqui para a frente</h2>
+<div class="linha"><label>Já tenho (R$)<input type="number" id="inicial" min="0" step="100"></label>
+<label>Aporte por mês: <span id="vMensal"></span><input type="range" id="mensal" min="0" max="5000" step="50"></label>
+<label>Tempo: <span id="vAnos"></span><input type="range" id="anos" min="1" max="40"></label></div>
+<div class="linha"><label>Rendimento (% ao ano)<input type="number" id="taxa" min="-20" max="60" step="0.1"></label>
+<label>Inflação (% ao ano)<input type="number" id="inflacao" min="0" max="60" step="0.1"></label>
+<label>Imposto sobre o ganho (%)<input type="number" id="imposto" min="0" max="50" step="0.5"></label></div>
+<p class="sub" id="base"></p><section class="tiles" id="tiles"></section><div id="g1"></div>
+<p class="sub">A linha tracejada desconta a inflação: é o que o dinheiro compraria hoje. Nenhum rendimento é garantido, e taxa alta por muitos anos é uma hipótese otimista.</p></section>
+<section class="card"><div class="topo"><div><h2>E se eu tivesse começado antes?</h2><p class="sub">O mesmo aporte por mês, com os preços que realmente aconteceram.</p></div><div class="seg" role="group" aria-label="Período" id="periodo"></div></div>
+<div class="linha"><label>Aporte por mês (R$)<input type="number" id="valor" min="1" step="50"></label></div><div id="g2"></div>
+<p class="sub">Sem taxas nem impostos. O passado não prevê o futuro.</p></section>
+<p class="sub" style="margin-top:20px">Ferramenta de estudo. Não é recomendação de investimento.</p>
+</main>
+<script src="grafico.js"></script><script src="calculo.js"></script>
+<script>
+const {Grafico,n,em}=Graf,$=i=>document.getElementById(i),CH='painel-brasil-simulador',ri=v=>'R$ '+n(v,0),ult=s=>s[s.length-1];
+const curto=v=>Math.abs(v)>=1e6?n(v/1e6,1)+' mi':Math.abs(v)>=1e3?n(v/1e3,Math.abs(v)<1e4?1:0)+' mil':n(v,0);
+let E={inicial:1000,mensal:500,anos:10,taxa:10,inflacao:4,imposto:15,valor:500},per=60,D=null;
+try{const g=JSON.parse(localStorage.getItem(CH))||{};for(const k in E)if(Number.isFinite(g[k]))E[k]=g[k]}catch(e){}
+const lim=(k,v)=>{const i=$(k);return Math.min(i.max===''?1e9:+i.max,Math.max(+i.min,Number(v)||0))};
+const tempo=m=>{const a=Math.floor(m/12),r=m%12;return[a?a+(a>1?' anos':' ano'):'',r?r+(r>1?' meses':' mês'):''].filter(Boolean).join(' e ')||'hoje'};
+function frente(){
+  $('vMensal').textContent=ri(E.mensal);$('vAnos').textContent=tempo(E.anos*12);
+  const s=Calculo.simular(E),u=ult(s);
+  $('tiles').innerHTML=[['Você colocou',u.posto],['Total no fim',u.liquido],['Em dinheiro de hoje',u.real],['Ganho real de hoje',u.real-s.reduce((t,x,i)=>t+(i?E.mensal:E.inicial)/(1+E.inflacao/100)**(i/12),0)]].map(t=>`<div class="tile fixo"><span class="sub">${t[0]}</span><b>${ri(t[1])}</b></div>`).join('');
+  new Grafico($('g1'),{series:[{nome:'Total',cor:'var(--s1)',pontos:s.map(x=>[x.mes,x.liquido])},{nome:'Total em dinheiro de hoje',cor:'var(--s2)',traco:true,pontos:s.map(x=>[x.mes,x.real])},{nome:'O que você colocou',cor:'var(--s3)',pontos:s.map(x=>[x.mes,x.posto])}],fmt:ri,curto,zero:true,eixoX:m=>m<.5?'hoje':n(m/12,E.anos<5?1:0)+' anos',dicaX:tempo,colunaX:'Tempo',rotulo:'Projeção dos aportes'})}
+function tras(){if(!D)return;$('periodo').innerHTML=[['1A',12],['3A',36],['5A',60]].map(p=>`<button type="button" data-m="${p[1]}" aria-pressed="${p[1]===per}">${p[0]}</button>`).join('');
+  const d=new Date(D.atualizado_em+'T12:00:00Z');d.setUTCMonth(d.getUTCMonth()-per);const ini=d.toISOString().slice(0,10);
+  const h=[['CDI','cdi_indice','--s1'],['Ibovespa','ibov','--s2'],['Bitcoin','btc','--s3'],['Dólar','dolar','--s4']].map(([nome,k,c])=>[nome,c,Calculo.aporteHistorico(D.series[k],E.valor,ini)]);
+  new Grafico($('g2'),{series:[...h.map(([nome,c,s])=>({nome,cor:`var(${c})`,pontos:s.map(x=>[x[0],x[1]])})),{nome:'O que você colocou',cor:'var(--s5)',degrau:true,traco:true,pontos:h[0][2].map(x=>[x[0],x[2]])}],fmt:ri,curto,zero:true,rotulo:'Aportes mensais passados em CDI, Ibovespa, Bitcoin e dólar'})}
+const guardar=()=>{try{localStorage.setItem(CH,JSON.stringify(E))}catch(e){}};
+['inicial','mensal','anos','taxa','inflacao','imposto'].forEach(k=>{$(k).value=E[k];$(k).oninput=e=>{E[k]=lim(k,e.target.value);guardar();frente()}});
+$('valor').value=E.valor;$('valor').oninput=e=>{E.valor=lim('valor',e.target.value);guardar();tras()};
+$('periodo').onclick=e=>{const m=e.target.dataset.m;if(m){per=+m;tras();$('periodo').querySelector(`[data-m="${m}"]`).focus()}};
+frente();
+fetch('dados.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{D=d;$('base').textContent=`Para comparar: hoje o CDI rende ${n(ult(d.series.cdi)[1])}% ao ano, e a inflação de 12 meses está em ${n(ult(d.series.ipca12)[1])}%.`;tras()}).catch(()=>{$('g2').textContent='Não consegui carregar o histórico.'});
+</script>
+</body>
+</html>

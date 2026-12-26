@@ -1,3 +1,6 @@
 # Carteiras reais nunca entram na pasta pública
 *carteira*.json
+*carteira*.csv
+*carteira*.xls*
 .env
+__pycache__/

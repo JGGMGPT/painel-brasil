@@ -1,0 +1,25 @@
+name: Conferir contribuição
+
+on:
+  pull_request:
+
+# Só leitura: código de fora nunca recebe permissão para mudar a pasta.
+permissions:
+  contents: read
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Recusar arquivos de carteira
+        run: |
+          if git ls-files | grep -iE 'carteira.*\.(json|csv|xlsx?)$'; then
+            echo "::error::Há um arquivo de carteira neste pull request. Remova-o: tudo aqui é público."
+            exit 1
+          fi
+      - name: Testar as contas
+        run: node --test testes/calculo.test.js
+      - name: Conferir o programa de busca
+        run: python3 -m py_compile atualizar.py

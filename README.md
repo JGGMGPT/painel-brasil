@@ -1,42 +1,54 @@
 # Painel Brasil
 
-Selic, inflação e dólar em uma página só, com dados públicos do Banco Central. Atualiza sozinha nos dias úteis, de graça.
+Índices do Brasil, simulador de aportes e análise de carteira. De graça, sem cadastro, e cada pessoa usa os próprios dados.
 
-**Para que serve:** abrir uma vez por semana e ver o que mudou na economia.
+**Abrir:** https://jggmgpt.github.io/painel-brasil/
+
+| Página | O que faz |
+|---|---|
+| Índices | Selic, juro real, CDI, IPCA, IGP-M, juros dos EUA, dólar, euro, Ibovespa e Bitcoin, com até 5 anos de histórico |
+| Simulador | projeta aportes com inflação e imposto, e mostra como teriam ido aportes passados |
+| Carteira | compara a sua carteira com as metas que você escolher e divide o próximo aporte, sem vender |
+
+## Usar com os seus dados
+
+**Só usar:** abra a página Carteira, baixe a planilha modelo, preencha e abra o arquivo ali mesmo. Os dados ficam no seu navegador e não são enviados.
+
+**Ter a sua própria cópia:**
+
+1. Clique em **Fork**, no alto desta página.
+2. Na sua cópia, vá em **Settings → Pages → Source** e escolha **GitHub Actions**.
+3. Vá em **Actions**, ative os workflows e rode **Atualizar painel**.
+
+**Nunca envie sua carteira para o GitHub.** Os arquivos `*carteira*.json` e `*carteira*.csv` são ignorados pelo Git, e os pull requests que os contenham são recusados.
+
+## Rodar no computador
+
+```
+python3 atualizar.py
+python3 -m http.server -d docs
+node --test testes/calculo.test.js
+```
+
+Depois abra http://localhost:8000. Não precisa instalar nada além de Python e Node.
 
 ## Como funciona
 
 | Arquivo | O que faz |
 |---|---|
-| `atualizar.py` | busca os números no Banco Central |
-| `docs/dados.json` | guarda os números |
-| `docs/index.html` | mostra os números na página |
-| `.github/workflows/atualizar.yml` | manda tudo isso rodar sozinho |
+| `atualizar.py` | busca os índices |
+| `docs/dados.json` | guarda os índices |
+| `docs/calculo.js` | faz as contas da carteira e do simulador |
+| `docs/grafico.js` | desenha os gráficos |
+| `.github/workflows/atualizar.yml` | atualiza e publica nos dias úteis |
+| `.github/workflows/conferir.yml` | testa cada pull request |
 
-## Carteira
+Fontes: Banco Central (SGS), IPEA (Ibovespa), FRED (juros dos EUA) e Bitstamp (Bitcoin). Cada fonte tem as próprias regras de uso. Se uma falhar, a página mantém o último valor e avisa.
 
-`docs/carteira.html` compara uma carteira com as metas escolhidas e divide o próximo aporte, sem vender. As contas ficam em `docs/calculo.js` e os testes em `testes/`.
+## Limites
 
-- O exemplo é fictício. **Nunca coloque sua carteira real nesta pasta**: ela é pública.
-- Os dados abertos na página ficam só no navegador da pessoa.
-- A ideia de combinar metas, notas e aportes é comum a vários métodos e foi inspirada no Diagrama do Cerrado, da AUVP. Critérios, notas e cálculo aqui são próprios, e não há vínculo com a AUVP.
+- Ferramenta de estudo, não recomendação de investimento.
+- Os perfis são exemplos. As contas da carteira não incluem impostos nem taxas.
+- A combinação de metas, notas e aportes foi inspirada no Diagrama do Cerrado, da AUVP. Critérios e cálculo aqui são próprios, e não há vínculo com a AUVP.
 
-## Ligar a página (uma vez só)
-
-1. **Settings → Pages → Source**: escolha **GitHub Actions**.
-2. **Actions → Atualizar painel → Run workflow**.
-
-## Ver no seu computador
-
-```
-python3 atualizar.py
-python3 -m http.server -d docs
-```
-
-Depois abra http://localhost:8000.
-
-## Detalhes
-
-- Juro real = Selic descontada do IPCA dos últimos 12 meses. É uma conta sobre a inflação passada, não uma previsão.
-- Séries do Banco Central (SGS): 432, 13522, 433 e 1.
-- Painel informativo, não é recomendação de investimento.
+Quer ajudar? Veja [CONTRIBUTING.md](CONTRIBUTING.md).
