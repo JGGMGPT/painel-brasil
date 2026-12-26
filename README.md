@@ -52,3 +52,7 @@ Fontes: Banco Central (SGS), IPEA (Ibovespa), FRED (juros dos EUA) e Bitstamp (B
 - A combinação de metas, notas e aportes foi inspirada no Diagrama do Cerrado, da AUVP. Critérios e cálculo aqui são próprios, e não há vínculo com a AUVP.
 
 Quer ajudar? Veja [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licença
+
+Código sob a [licença MIT](LICENSE). Os dados dos índices pertencem às suas fontes e seguem as regras delas.
