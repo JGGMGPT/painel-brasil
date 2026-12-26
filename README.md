@@ -13,6 +13,14 @@ Selic, inflação e dólar em uma página só, com dados públicos do Banco Cent
 | `docs/index.html` | mostra os números na página |
 | `.github/workflows/atualizar.yml` | manda tudo isso rodar sozinho |
 
+## Carteira
+
+`docs/carteira.html` compara uma carteira com as metas escolhidas e divide o próximo aporte, sem vender. As contas ficam em `docs/calculo.js` e os testes em `testes/`.
+
+- O exemplo é fictício. **Nunca coloque sua carteira real nesta pasta**: ela é pública.
+- Os dados abertos na página ficam só no navegador da pessoa.
+- A ideia de combinar metas, notas e aportes é comum a vários métodos e foi inspirada no Diagrama do Cerrado, da AUVP. Critérios, notas e cálculo aqui são próprios, e não há vínculo com a AUVP.
+
 ## Ligar a página (uma vez só)
 
 1. **Settings → Pages → Source**: escolha **GitHub Actions**.

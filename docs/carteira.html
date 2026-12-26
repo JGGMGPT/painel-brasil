@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<!-- Trava do navegador: esta página só pode falar com o próprio site, nunca com outro endereço. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minha carteira · Painel Brasil</title>
+<style>
+:root{color-scheme:light dark;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--border:rgba(11,11,11,.1);--s1:#257de0;--faixa:rgba(37,125,224,.14)}
+@media(prefers-color-scheme:dark){:root{--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#5a5a5a;--border:rgba(255,255,255,.1);--s1:#338ced;--faixa:rgba(51,140,237,.2)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:960px;margin:auto;padding:32px 16px 48px}
+h1{font-size:28px;line-height:1.2;margin:8px 0 0}h2{font-size:18px;margin:0}p{margin:4px 0 0}
+a{color:var(--s1)}
+.sub{color:var(--ink2);font-size:14px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-top:16px}
+.linha{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:12px}
+label{font-size:14px;color:var(--ink2);display:grid;gap:4px}
+input,select,button{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--axis);border-radius:8px;padding:8px 10px;min-height:40px}
+input[type=number]{width:120px}
+button{cursor:pointer}button.pri{background:#1b64be;border-color:#1b64be;color:#fff}
+:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.big{font-size:20px;font-weight:600;margin-top:8px}
+.cls{margin-top:16px}.cls>div:first-child{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.barra{position:relative;height:14px;background:var(--grid);border-radius:4px;margin-top:6px}
+.barra>*{position:absolute;top:0;bottom:0}
+.fx{background:var(--faixa);top:-4px!important;bottom:-4px!important;border-radius:4px}
+.at{background:var(--s1);border-radius:0 4px 4px 0;left:0}
+.mt{width:3px;background:var(--ink);top:-5px!important;bottom:-5px!important;box-shadow:0 0 0 1px var(--surface)}
+.rolar{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;margin-top:12px;font-size:15px}
+td,th{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--grid);white-space:nowrap}
+th{font-weight:500;color:var(--ink2);font-size:13px}
+td select{padding:4px 6px;min-height:36px}td input[type=number]{width:110px;padding:4px 8px;min-height:36px}
+ul{margin:8px 0 0;padding-left:20px}li{margin-top:4px}
+#aviso{border-left:4px solid var(--s1)}
+#erro{color:#dc3c3d}
+@media(prefers-color-scheme:dark){#erro{color:#eb6263}}
+</style>
+</head>
+<body>
+<main>
+<a class="sub" href="./">← Painel Brasil</a>
+<h1>Minha carteira</h1>
+<p class="sub">Veja se o dinheiro está distribuído como você planejou e para onde iria o próximo aporte.</p>
+
+<section class="card" id="aviso"><b id="modo"></b><p class="sub">Os números ficam só neste navegador. A página não envia nada para a internet.</p>
+<div class="linha"><button class="pri" id="abrir">Abrir minha carteira</button><button id="salvar">Guardar cópia</button><button id="olho"></button><button id="limpar">Apagar meus dados</button></div>
+<input type="file" id="arq" accept=".json,application/json" hidden><p id="erro" role="alert"></p></section>
+
+<section class="card"><h2>1. Plano</h2><p class="sub">Os perfis são exemplos para começar. Ajuste as metas até ficarem suas.</p>
+<div class="linha"><label>Perfil<select id="perfil"></select></label><label>Desvio aceito (pontos)<input type="number" id="faixa" min="1" max="20"></label><label>Próximo aporte (R$)<input type="number" id="aporte" min="0" step="50"></label></div>
+<div class="linha" id="metas"></div><p class="sub" id="somaMetas"></p></section>
+
+<section class="card"><h2>2. Antes de investir</h2>
+<div class="linha"><label>Reserva guardada (meses)<input type="number" id="reserva" min="0" step="1"></label><label>Juros da dívida mais cara (% ao mês)<input type="number" id="divida" min="0" step="0.1"></label></div><ul id="antes"></ul></section>
+
+<section class="card"><h2>3. Equilíbrio</h2><p class="sub">Barra azul: quanto você tem. Traço: sua meta. Sombra: desvio aceito.</p><p class="big" id="total"></p><div id="classes"></div></section>
+
+<section class="card"><h2>4. Próximo aporte</h2><p class="sub">Reequilibra só com dinheiro novo, sem vender.</p><div class="rolar" id="plano"></div><p class="sub" id="equilibrar"></p></section>
+
+<section class="card"><h2>5. Tendências</h2><ul id="tend"></ul><p class="sub" id="hist"></p></section>
+
+<section class="card"><h2>6. Ativos e notas</h2><p class="sub">Dê de 0 a 3 em cada critério. Quem tem nota maior recebe mais dentro da mesma classe.</p><div class="rolar" id="ativos"></div>
+<div class="linha"><label>Nome<input id="nNome" maxlength="60"></label><label>Classe<select id="nClasse"></select></label><label>Valor (R$)<input type="number" id="nValor" min="0"></label><button id="add">Adicionar</button></div></section>
+
+<p class="sub" style="margin-top:20px">Protótipo de estudo. Mostra contas feitas com as metas que você escolheu; não recomenda comprar nem vender. O cálculo não inclui impostos nem taxas.</p>
+</main>
+<script src="calculo.js"></script>
+<script>
+const C=Calculo,$=i=>document.getElementById(i),CH='painel-brasil-carteira';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const n=(v,d=1)=>v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const FICTICIA=()=>({demo:true,perfil:'Moderado',metas:{...C.PERFIS.Moderado},faixa:5,aporte:1000,reserva:4,divida:0,oculto:false,hist:[],ativos:[
+ {nome:'Tesouro fictício',classe:'fixa',valor:8000,notas:[3,3,3,1]},{nome:'CDB fictício',classe:'fixa',valor:3000,notas:[2,2,2,1]},
+ {nome:'Fundo de ações fictício',classe:'acoes',valor:6500,notas:[2,2,3,2]},{nome:'Fundo imobiliário fictício',classe:'imob',valor:1500,notas:[2,2,2,2]},
+ {nome:'Índice global fictício',classe:'exterior',valor:1000,notas:[2,2,3,3]}]});
+let E=FICTICIA(),M=null;
+try{const g=JSON.parse(localStorage.getItem(CH));if(g&&g.ativos)E={...FICTICIA(),...g,ativos:C.lerArquivo(g),demo:false}}catch(e){}
+const rs=v=>E.oculto?'R$ •••':'R$ '+n(v,2);
+function guardar(){if(E.demo)return;
+  const t=C.soma(E.ativos.map(a=>a.valor)),d=hoje();E.hist=E.hist.filter(h=>h[0]!==d).concat([[d,t]]).slice(-400);
+  try{localStorage.setItem(CH,JSON.stringify(E))}catch(e){$('erro').textContent='O navegador não deixou guardar. Use "Guardar cópia" antes de fechar.'}}
+function mudou(){guardar();desenhar()}
+const op=(o,s)=>Object.entries(o).map(([k,v])=>`<option value="${k}"${k===s?' selected':''}>${v}</option>`).join('');
+function campos(){
+  $('perfil').innerHTML=op({...Object.fromEntries(Object.keys(C.PERFIS).map(p=>[p,p])),Meu:'Meu plano'},E.perfil);
+  ['faixa','aporte','reserva','divida'].forEach(k=>$(k).value=E[k]);
+  $('metas').innerHTML=Object.entries(C.CLASSES).map(([k,v])=>`<label>${v} (%)<input type="number" min="0" max="100" data-meta="${k}" value="${E.metas[k]}"></label>`).join('');
+  $('ativos').innerHTML='<table><tr><th>Ativo</th><th>Valor (R$)</th>'+C.CRITERIOS.map(c=>`<th>${c}</th>`).join('')+'<th></th></tr>'+E.ativos.map((a,i)=>`<tr><td>${esc(a.nome)}<br><span class="sub">${C.CLASSES[a.classe]}</span></td><td>${E.oculto?'•••':`<input type="number" min="0" aria-label="Valor de ${esc(a.nome)}" data-valor="${i}" value="${a.valor}">`}</td>`+a.notas.map((v,j)=>`<td><select aria-label="${C.CRITERIOS[j]}, ${esc(a.nome)}" data-nota="${i},${j}">${[0,1,2,3].map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('')}</select></td>`).join('')+`<td><button data-tirar="${i}" aria-label="Tirar ${esc(a.nome)}">Tirar</button></td></tr>`).join('')+'</table>';
+  desenhar()}
+function desenhar(){
+  $('modo').textContent=E.demo?'Exemplo com carteira fictícia':'Sua carteira';$('olho').textContent=E.oculto?'Mostrar valores':'Esconder valores';$('limpar').hidden=E.demo;
+  const sm=C.soma(Object.values(E.metas));$('somaMetas').textContent=Math.abs(sm-100)<.01?'As metas somam 100%.':`As metas somam ${n(sm,0)}%. Ajuste para 100% para ver o plano.`;
+  const certo=Math.abs(sm-100)<.01,R=C.analisar(E);
+  $('total').textContent='Total: '+rs(R.total);
+  const T={acima:'▲ acima da faixa',abaixo:'▼ abaixo da faixa',dentro:'✓ dentro da faixa',vazia:'sem ativos'};
+  $('classes').innerHTML=R.classes.map(c=>{const e=Math.max(0,c.meta-E.faixa),d=Math.min(100,c.meta+E.faixa);
+    return `<div class="cls"><div><span>${c.nome}</span><span class="sub">${n(c.pct)}% · meta ${n(c.meta,0)}% · ${T[c.estado]}</span></div><div class="barra"><div class="fx" style="left:${e}%;width:${d-e}%"></div><div class="at" style="width:${Math.min(100,c.pct)}%"></div><div class="mt" style="left:calc(${Math.min(100,c.meta)}% - 1px)"></div></div></div>`}).join('');
+  $('plano').innerHTML=!certo?'<p>Acerte as metas primeiro.</p>':!R.plano.length?'<p>Informe um aporte para ver a divisão.</p>':'<table><tr><th>Destino</th><th>Classe</th><th>Valor</th></tr>'+R.plano.map(p=>`<tr><td>${p.nome?esc(p.nome):'Você ainda não tem ativo aqui'}</td><td>${p.classe}</td><td>${rs(p.valor)}</td></tr>`).join('')+'</table>';
+  const q=R.semVender;$('equilibrar').textContent=!certo||!R.total?'':q===Infinity?'Você tem ativo em uma classe com meta zero. Só com dinheiro novo ela não chega à meta.':q<1?'A carteira está nas metas.':`Para chegar às metas sem vender, faltam ${rs(q)} em dinheiro novo`+(E.aporte>0&&!E.oculto?`, ou ${Math.ceil(q/E.aporte)} aportes iguais a este, se os preços não mudassem.`:'.');
+  const an=[],sel=M?M.selic[M.selic.length-1][1]:null;
+  an.push(E.reserva>=6?`✓ Reserva de ${n(E.reserva,0)} meses.`:`○ Reserva de ${n(E.reserva,0)} meses. Uma referência comum é ter pelo menos 6 meses de gastos antes de correr risco.`);
+  if(E.divida>0){const y=C.anual(E.divida);an.push(`Sua dívida mais cara custa ${n(y)}% ao ano.`+(sel?` A Selic está em ${n(sel,2)}%. `+(y>sel?'▲ Hoje a dívida cresce mais rápido do que a renda fixa básica rende.':'✓ A dívida custa menos que a Selic.'):''))}else an.push('○ Nenhuma dívida informada. Se tiver, preencha os juros acima: isso muda a prioridade.');
+  $('antes').innerHTML=an.map(x=>`<li>${x}</li>`).join('');
+  $('hist').textContent=E.demo?'O histórico da carteira começa quando você abrir a sua.':E.hist.length<2?'Primeiro registro da sua carteira feito hoje. Volte outro dia para comparar.':(()=>{const a=E.hist[0],b=E.hist[E.hist.length-1],d=b[1]-a[1];return `Desde ${a[0].split('-').reverse().join('/')}, o total ${d>=0?'subiu':'caiu'} ${rs(Math.abs(d))}. Isso mistura aportes e rendimento.`})();
+}
+function tendencias(){
+  if(!M){$('tend').innerHTML='<li>Não consegui carregar os dados do Banco Central.</li>';return}
+  const em=(s,meses)=>{const d=new Date(M.atualizado_em+'T12:00:00Z');d.setUTCMonth(d.getUTCMonth()-meses);const k=d.toISOString().slice(0,10);let r=s[0];for(const p of s){if(p[0]>k)break;r=p}return r[1]};
+  const u=s=>s[s.length-1][1],dir=(a,b,e)=>Math.abs(b-a)<e?'estável':b>a?'▲ subindo':'▼ caindo';
+  const s0=em(M.selic,6),s1=u(M.selic),i0=em(M.ipca12,6),i1=u(M.ipca12),d0=em(M.dolar,3),d1=u(M.dolar),v=(d1/d0-1)*100;
+  $('tend').innerHTML=[`<b>Selic ${dir(s0,s1,.01)}:</b> de ${n(s0,2)}% para ${n(s1,2)}% em 6 meses. Afeta o que a renda fixa pós-fixada rende.`,
+   `<b>Inflação ${dir(i0,i1,.1)}:</b> de ${n(i0,2)}% para ${n(i1,2)}% em 12 meses, comparada a 6 meses antes. Reduz o ganho real de tudo.`,
+   `<b>Dólar ${dir(0,v,1)}:</b> ${v>=0?'+':'−'}${n(Math.abs(v))}% em 3 meses. Mexe no valor em reais do que está no exterior.`,
+   'Tendência passada não prevê a próxima. Por isso o plano usa as suas metas, e não estas setas.'].map(x=>`<li>${x}</li>`).join('')}
+const num=e=>Math.max(0,Number(e.value)||0);
+$('perfil').onchange=e=>{E.perfil=e.target.value;if(C.PERFIS[E.perfil])E.metas={...C.PERFIS[E.perfil]};guardar();campos()};
+['faixa','aporte','reserva','divida'].forEach(k=>$(k).oninput=e=>{E[k]=num(e.target);mudou()});
+$('metas').oninput=e=>{E.metas[e.target.dataset.meta]=num(e.target);E.perfil='Meu';$('perfil').value='Meu';mudou()};
+$('ativos').onchange=e=>{const d=e.target.dataset;if(d.valor)E.ativos[d.valor].valor=num(e.target);if(d.nota){const[i,j]=d.nota.split(',');E.ativos[i].notas[j]=+e.target.value}mudou()};
+$('ativos').onclick=e=>{const i=e.target.dataset.tirar;if(i!==undefined){E.ativos.splice(i,1);guardar();campos()}};
+$('add').onclick=()=>{const nome=$('nNome').value.trim();if(!nome){$('nNome').focus();return}
+  if(E.demo)E={...E,demo:false,ativos:[],hist:[]};
+  E.ativos.push({nome,classe:$('nClasse').value,valor:num($('nValor')),notas:[1,1,1,1]});$('nNome').value=$('nValor').value='';guardar();campos()};
+$('olho').onclick=()=>{E.oculto=!E.oculto;guardar();campos()};
+$('abrir').onclick=()=>$('arq').click();
+$('arq').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('erro').textContent='';
+  try{const d=JSON.parse(await f.text()),ativos=C.lerArquivo(d),b=FICTICIA(),v=(k,p)=>Number.isFinite(d[k])&&d[k]>=0?d[k]:p;
+    const metas=d.metas&&Object.keys(C.CLASSES).every(k=>Number.isFinite(d.metas[k])&&d.metas[k]>=0)?Object.fromEntries(Object.keys(C.CLASSES).map(k=>[k,d.metas[k]])):E.metas;
+    const hist=Array.isArray(d.hist)?d.hist.filter(h=>Array.isArray(h)&&/^\d{4}-\d\d-\d\d$/.test(h[0])&&Number.isFinite(h[1])):E.demo?[]:E.hist;
+    E={...b,demo:false,ativos,metas,hist,perfil:d.metas?(C.PERFIS[d.perfil]?d.perfil:'Meu'):E.perfil,faixa:v('faixa',E.faixa),aporte:v('aporte',E.demo?0:E.aporte),reserva:v('reserva',E.demo?0:E.reserva),divida:v('divida',E.demo?0:E.divida),oculto:E.oculto};guardar();campos()}
+  catch(x){$('erro').textContent='Não consegui abrir este arquivo. '+(x instanceof SyntaxError?'Ele não está no formato certo.':x.message)}};
+$('salvar').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(E,null,1)],{type:'application/json'}));a.download='minha-carteira.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('limpar').onclick=()=>{if(!confirm('Apagar a sua carteira deste navegador?'))return;try{localStorage.removeItem(CH)}catch(e){}E=FICTICIA();campos()};
+$('nClasse').innerHTML=op(C.CLASSES,'fixa');campos();
+fetch('dados.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{M=d;desenhar()}).catch(()=>{}).finally(tendencias);
+</script>
+</body>
+</html>

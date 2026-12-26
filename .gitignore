@@ -1,0 +1,3 @@
+# Carteiras reais nunca entram na pasta pública
+*carteira*.json
+.env
