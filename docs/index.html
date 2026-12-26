@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel Brasil</title>
+<style>
+:root{color-scheme:light dark;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--border:rgba(11,11,11,.1);--s1:#257de0;--s2:#f47230}
+@media(prefers-color-scheme:dark){:root{--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--border:rgba(255,255,255,.1);--s1:#338ced;--s2:#e76624}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:960px;margin:auto;padding:32px 16px 48px}
+h1{font-size:28px;line-height:1.2;margin:0}
+h2{font-size:18px;margin:0}
+p{margin:4px 0 0}
+.sub{color:var(--ink2);font-size:14px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-top:16px}
+#resumo{font-size:18px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:16px}
+.tiles .card{margin:0;padding:16px}
+.valor{font-size:28px;font-weight:600;line-height:1.3}
+.leg{display:flex;gap:16px;font-size:14px;color:var(--ink2);margin-top:8px}
+.leg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.plot{position:relative;margin-top:12px}
+svg{display:block;width:100%;overflow:visible}
+svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--surface);border:1px solid var(--axis);border-radius:8px;padding:6px 10px;font-size:13px;white-space:nowrap;display:none}
+details{margin-top:12px;font-size:14px}
+summary{cursor:pointer;color:var(--ink2)}
+.rolar{max-height:260px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--grid)}
+@media(max-width:700px){.tiles{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>Painel Brasil</h1>
+<p class="sub" id="quando">Carregando…</p>
+<section class="card"><h2>O que mudou</h2><p id="resumo"></p></section>
+<section class="tiles" id="tiles"></section>
+<section class="card"><h2>Juros e inflação</h2><p class="sub">Selic e IPCA em 12 meses, em %, últimos 5 anos</p><div id="g1"></div></section>
+<section class="card"><h2>Dólar</h2><p class="sub">Cotação de venda, em R$, últimos 12 meses</p><div id="g2"></div></section>
+<p class="sub" style="margin-top:20px">Fonte: Banco Central do Brasil (SGS). Juro real é a Selic descontada do IPCA dos últimos 12 meses. Painel informativo, não é recomendação de investimento.</p>
+</main>
+<script>
+const n=(v,d=2)=>v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const T=s=>Date.parse(s+'T12:00:00Z'),DIA=864e5;
+const dt=(t,o)=>new Date(t).toLocaleDateString('pt-BR',{timeZone:'UTC',...o});
+const dia=t=>dt(t,{day:'2-digit',month:'2-digit',year:'numeric'}),mes=t=>dt(t,{month:'short',year:'2-digit'}).replace('. de ',' ').replace(' de ',' ');
+const ult=s=>s[s.length-1];
+// último valor conhecido até a data t
+const em=(s,t)=>{let r=null;for(const p of s){if(T(p[0])>t)break;r=p}return r};
+
+function grafico(id,series,{degrau=[],casas=2,fmt,rotulo}){
+  const el=document.getElementById(id);
+  el.innerHTML=(series.length>1?'<div class="leg">'+series.map(s=>`<span><i style="background:${s.cor}"></i>${s.nome}</span>`).join('')+'</div>':'')+'<div class="plot"></div>';
+  const plot=el.querySelector('.plot');
+  const datas=[...new Set(series.flatMap(s=>s.d.map(p=>T(p[0]))))].sort((a,b)=>a-b);
+  const x0=datas[0],x1=ult(datas),vs=series.flatMap(s=>s.d.map(p=>p[1]));
+  const bruto=(Math.max(...vs)-Math.min(...vs))/4||1,pot=10**Math.floor(Math.log10(bruto)),passo=[1,2,2.5,5,10].map(k=>k*pot).find(k=>k>=bruto);
+  const y0=Math.floor(Math.min(...vs)/passo)*passo,y1=Math.ceil(Math.max(...vs)/passo)*passo;
+  function desenha(){
+    const W=plot.clientWidth,H=260,L=40,R=52,A=10,B=26;
+    const X=t=>L+(t-x0)/(x1-x0)*(W-L-R),Y=v=>A+(y1-v)/(y1-y0)*(H-A-B);
+    let s=`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${rotulo}">`;
+    for(let v=y0;v<=y1+passo/9;v+=passo)s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${n(v,passo<1?(passo<.1?2:1):0)}</text>`;
+    const k=W<500?3:5;
+    for(let i=0;i<=k;i++){const t=x0+(x1-x0)*i/k;s+=`<text x="${X(t)}" y="${H-4}" text-anchor="${i?i==k?'end':'middle':'start'}">${mes(t)}</text>`}
+    series.forEach((q,i)=>{let p='';q.d.forEach((c,j)=>{const x=X(T(c[0])),y=Y(c[1]);p+=j?(degrau.includes(i)?`H${x}V${y}`:`L${x} ${y}`):`M${x} ${y}`});
+      const u=ult(q.d);s+=`<path d="${p}" fill="none" stroke="${q.cor}" stroke-width="2" stroke-linejoin="round"/><circle cx="${X(T(u[0]))}" cy="${Y(u[1])}" r="4" fill="${q.cor}" stroke="var(--surface)" stroke-width="2"/><text x="${X(T(u[0]))+8}" y="${Y(u[1])+4}" style="fill:var(--ink)">${n(u[1],casas)}</text>`});
+    s+=`<line class="mira" y1="${A}" y2="${H-B}" stroke="var(--axis)" visibility="hidden"/></svg><div class="tip"></div>`;
+    plot.innerHTML=s;
+    const mira=plot.querySelector('.mira'),tip=plot.querySelector('.tip');
+    plot.onpointermove=e=>{
+      const r=plot.getBoundingClientRect(),t=x0+(e.clientX-r.left-L)/(W-L-R)*(x1-x0);
+      const alvo=Math.min(x1,Math.max(x0,t)),d=series.length>1?alvo:datas.reduce((a,b)=>Math.abs(b-alvo)<Math.abs(a-alvo)?b:a);
+      mira.setAttribute('x1',X(d));mira.setAttribute('x2',X(d));mira.setAttribute('visibility','visible');
+      tip.innerHTML=`<b>${series.length>1?mes(d):dia(d)}</b>`+series.map(q=>{const p=em(q.d,d);return p?`<br>${q.nome}: ${fmt(p[1])}`:''}).join('');
+      tip.style.display='block';tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,X(d)+(X(d)>W/2?-tip.offsetWidth-10:10)))+'px';
+    };
+    plot.onpointerleave=()=>{tip.style.display='none';mira.setAttribute('visibility','hidden')};
+  }
+  desenha();addEventListener('resize',desenha);
+  const linhas=[...datas].reverse().slice(0,60).map(d=>`<tr><td>${dia(d)}</td>${series.map(q=>{const p=em(q.d,d);return `<td>${p?fmt(p[1]):'–'}</td>`}).join('')}</tr>`).join('');
+  el.insertAdjacentHTML('beforeend',`<details><summary>Ver os números</summary><div class="rolar"><table><tr><th>Data</th>${series.map(q=>`<th>${q.nome}</th>`).join('')}</tr>${linhas}</table></div></details>`);
+}
+
+fetch('dados.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(D=>{
+  const usd=ult(D.dolar),ant=em(D.dolar,T(usd[0])-7*DIA)||D.dolar[0],v=(usd[1]/ant[1]-1)*100;
+  const selic=ult(D.selic)[1],ipca=ult(D.ipca12),im=ult(D.ipca_mes),real=((1+selic/100)/(1+ipca[1]/100)-1)*100;
+  // D.selic guarda só as mudanças; a última mudança é o primeiro ponto com o valor atual
+  let i=D.selic.length-1;while(i>0&&D.selic[i-1][1]===selic)i--;
+  const mud=i>0?D.selic[i]:null,antes=i>0?D.selic[i-1][1]:null;
+  const nomeMes=dt(T(ipca[0]),{month:'long'});
+  document.getElementById('quando').textContent='Dados buscados em '+dia(T(D.atualizado_em));
+  document.getElementById('resumo').textContent=
+    `O dólar ${Math.abs(v)<.05?'ficou estável':(v>0?'subiu ':'caiu ')+n(Math.abs(v),1)+'%'} em uma semana e está em R$ ${n(usd[1])}. `+
+    (mud?`A Selic está em ${n(selic)}% desde ${dia(T(mud[0]))}, quando ${selic>antes?'subiu':'caiu'} de ${n(antes)}%. `:`A Selic está em ${n(selic)}%. `)+
+    `O IPCA de ${nomeMes} foi ${n(im[1])}% e acumula ${n(ipca[1])}% em 12 meses.`;
+  document.getElementById('tiles').innerHTML=[
+    ['Selic',n(selic)+'%','ao ano'],
+    ['IPCA em 12 meses',n(ipca[1])+'%','até '+mes(T(ipca[0]))],
+    ['Juro real',n(real)+'%','Selic menos inflação'],
+    ['Dólar','R$ '+n(usd[1]),(v>=0?'▲ ':'▼ ')+n(Math.abs(v),1)+'% em uma semana']
+  ].map(t=>`<div class="card"><div class="sub">${t[0]}</div><div class="valor">${t[1]}</div><div class="sub">${t[2]}</div></div>`).join('');
+  const pct=x=>n(x)+'%';
+  grafico('g1',[{nome:'Selic',d:D.selic,cor:'var(--s1)'},{nome:'IPCA em 12 meses',d:D.ipca12,cor:'var(--s2)'}],{degrau:[0],fmt:pct,rotulo:'Linhas da Selic e do IPCA em 12 meses'});
+  grafico('g2',[{nome:'Dólar',d:D.dolar,cor:'var(--s1)'}],{fmt:x=>'R$ '+n(x),rotulo:'Linha do dólar em reais'});
+}).catch(e=>{console.error(e);document.getElementById('quando').textContent='Não consegui carregar os dados. Tente recarregar a página.'});
+</script>
+</body>
+</html>
