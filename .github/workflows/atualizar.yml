@@ -1,0 +1,45 @@
+name: Atualizar painel
+
+# QUANDO: dias úteis às 20h17 de Brasília, quando o painel muda,
+# ou quando você aperta "Run workflow".
+on:
+  schedule:
+    - cron: "17 23 * * 1-5"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["docs/**", "atualizar.py"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: painel
+
+# FAÇA: buscar os dados, guardar a nova versão e publicar a página.
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Buscar dados no Banco Central
+        run: python3 atualizar.py
+      - name: Guardar a nova versão
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/dados.json
+          git diff --cached --quiet || (git commit -m "Atualiza dados" && git push)
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+      - name: Publicar a página
+        id: publicar
+        uses: actions/deploy-pages@v5
